@@ -2,8 +2,11 @@
 import PostHogAnalytics from "../components/site/PostHogAnalytics.astro";
 import SiteFooter from "../components/site/SiteFooter.astro";
 import SiteHeader from "../components/site/SiteHeader.astro";
+import WebinarBanner from "../components/site/WebinarBanner.astro";
+import WebinarPromoDialog from "../components/site/WebinarPromoDialog.astro";
 import { designTheme, designThemeAssets } from "../config/design-theme";
 import { browserThemeColors } from "../config/theme-colors";
+import { isWebinarPromoActive } from "../config/webinar-promo";
 import type { Release } from "../data/releases/schema";
 import "../styles/global.css";
 
@@ -22,6 +25,7 @@ const {
   image = designThemeAssets[designTheme].defaultSocialImage,
   release,
 } = Astro.props;
+const showWebinarPromo = isWebinarPromoActive(new Date());
 const site = Astro.site ?? new URL("https://vulnbench.com");
 const canonicalUrl = new URL(canonicalPath, site);
 const imageUrl = new URL(image, site);
@@ -165,10 +169,12 @@ const datasetStructuredData = release
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
+    {showWebinarPromo && <WebinarBanner />}
     <SiteHeader themeColors={browserThemeColors} />
     <main id="main-content">
       <slot />
     </main>
     <SiteFooter />
+    {showWebinarPromo && <WebinarPromoDialog />}
   </body>
 </html>

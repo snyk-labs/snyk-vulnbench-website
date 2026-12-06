@@ -1,0 +1,144 @@
+---
+import { webinarPromo, webinarPromoEndsAt } from "../../config/webinar-promo";
+import WebinarEyebrow from "./WebinarEyebrow.astro";
+
+const { headline, body, cta, id, popupDelayMs, dismissalStorageKey } =
+  webinarPromo;
+---
+
+<dialog
+  class="webinar-dialog"
+  aria-labelledby="webinar-dialog-title"
+  aria-describedby="webinar-dialog-body"
+  data-webinar-dialog
+>
+  <button class="webinar-dialog-close" type="button" data-webinar-close>
+    Close<span class="webinar-dialog-close-context"> webinar announcement</span>
+  </button>
+  <WebinarEyebrow />
+  <h2 id="webinar-dialog-title">{headline}</h2>
+  <p id="webinar-dialog-body">{body}</p>
+  <div class="button-row">
+    <a class="button" href={cta.popupUrl} data-webinar-cta>{cta.label}</a>
+  </div>
+</dialog>
+
+<script
+  is:inline
+  define:vars={{
+    endsAt: webinarPromoEndsAt,
+    promoId: id,
+    delayMs: popupDelayMs,
+    storageKey: dismissalStorageKey,
+  }}
+>
+  (() => {
+    const dialog = document.querySelector("[data-webinar-dialog]");
+    if (!dialog || typeof dialog.showModal !== "function") return;
+    if (Date.now() >= Date.parse(endsAt)) return;
+
+    const wasDismissed = () => {
+      try {
+        return localStorage.getItem(storageKey) === promoId;
+      } catch {
+        return false;
+      }
+    };
+    const remember = () => {
+      try {
+        localStorage.setItem(storageKey, promoId);
+      } catch {}
+    };
+
+    if (wasDismissed()) return;
+
+    dialog.addEventListener("close", remember);
+    dialog
+      .querySelector("[data-webinar-close]")
+      ?.addEventListener("click", () => dialog.close());
+    dialog
+      .querySelector("[data-webinar-cta]")
+      ?.addEventListener("click", remember);
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+
+    window.setTimeout(() => {
+      if (wasDismissed() || document.querySelector("dialog[open]")) return;
+      if (Date.now() >= Date.parse(endsAt)) return;
+      dialog.showModal();
+    }, delayMs);
+  })();
+</script>
+
+<style>
+  .webinar-dialog {
+    width: min(34rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    padding: var(--space-3) var(--space-5) var(--space-5);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    margin: auto;
+    overflow-y: auto;
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .webinar-dialog:not([open]) {
+    display: none;
+  }
+
+  .webinar-dialog[open] {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .webinar-dialog::backdrop {
+    background: rgba(3, 3, 40, 0.72);
+  }
+
+  .webinar-dialog h2 {
+    margin: 0;
+    font-size: var(--step-3);
+    line-height: 1.1;
+  }
+
+  .webinar-dialog p {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: var(--step-0);
+    line-height: 1.5;
+  }
+
+  .webinar-dialog .button-row {
+    margin-top: var(--space-2);
+  }
+
+  .webinar-dialog-close {
+    justify-self: end;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--step--1);
+    font-weight: var(--font-weight-control, 700);
+  }
+
+  .webinar-dialog-close:hover {
+    border-color: var(--ink);
+    background: var(--paper-muted);
+  }
+
+  .webinar-dialog-close-context {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

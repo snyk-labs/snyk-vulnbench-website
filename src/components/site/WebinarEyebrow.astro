@@ -1,0 +1,32 @@
+---
+import { webinarPromo } from "../../config/webinar-promo";
+
+const { eyebrow } = webinarPromo;
+---
+
+<span class="eyebrow">
+  {
+    eyebrow.map((part, index) => (
+      <>
+        {index > 0 && (
+          <>
+            <span aria-hidden="true"> | </span>
+            <span class="pause">, </span>
+          </>
+        )}
+        {part}
+      </>
+    ))
+  }
+</span>
+
+<style>
+  .pause {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

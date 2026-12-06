@@ -184,3 +184,31 @@ A release card's text comes only from that release's card and homepage copy
 from the release's printed values; a unit test checks every line of the card
 against those files. A shared page with no release-neutral default card uses
 the current release's card, never a previous release's.
+
+## Time-boxed promotions
+
+A promotion such as the webinar banner and pop-up is marketing-owned copy that
+sits outside the reviewed release record, so it never changes or reuses release
+numbers and must be easy to remove.
+
+- Keep all copy, links, timing and the dismissal key in one typed module
+  (`src/config/webinar-promo.ts`). Components render it verbatim; the build
+  omits the promotion once its end time passes, and the inline scripts re-check
+  the end time so a page served from an older build still hides it.
+- The banner is static HTML and must stay useful without JavaScript. The
+  pop-up is a native modal `<dialog>` that only JavaScript opens, after a delay,
+  at most once per visitor: closing it by any route remembers the promotion id
+  in `localStorage`. Disclose that stored value on the privacy page and never
+  send it to analytics.
+- Style with shared semantic tokens and the shared `.button`, not branded
+  literals, so Classic, Snyk 2026 Light and Snyk 2026 Dark stay consistent.
+  Keep the dialog surface opaque.
+- Give each placement its own `utm_content` so campaign reporting can tell them
+  apart.
+- E2E configs start every context with the promotion dismissed
+  (`tests/e2e/support/webinar-promo.ts`) so it cannot interrupt unrelated
+  tests; the promotion specs opt out and drive the delay with the Playwright
+  clock. They skip once the promotion has ended.
+- Verify banner and pop-up with the Axe suites in both designs and both color
+  modes, keyboard focus containment, Escape and backdrop dismissal, a 320-pixel
+  viewport, and no-JavaScript output.
