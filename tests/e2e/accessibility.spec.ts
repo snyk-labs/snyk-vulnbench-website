@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { webinarPromo } from "../../src/config/webinar-promo";
 
 const routes = [
   "/",
@@ -32,10 +33,17 @@ for (const theme of ["default", "dark"] as const) {
       page,
     }) => {
       if (theme === "dark") {
-        await page.addInitScript(() => {
-          localStorage.clear();
-          localStorage.setItem("vulnbench-theme", "dark");
-        });
+        await page.addInitScript(
+          ({ promoKey, promoId }) => {
+            localStorage.clear();
+            localStorage.setItem(promoKey, promoId);
+            localStorage.setItem("vulnbench-theme", "dark");
+          },
+          {
+            promoKey: webinarPromo.dismissalStorageKey,
+            promoId: webinarPromo.id,
+          },
+        );
       }
 
       await page.goto(path);

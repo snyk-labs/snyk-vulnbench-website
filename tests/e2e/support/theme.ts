@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { webinarPromo } from "../../../src/config/webinar-promo";
 
 export const THEME_KEY = "vulnbench-theme";
 
@@ -9,13 +10,19 @@ export async function prepareTheme(
 ) {
   await page.emulateMedia({ colorScheme: systemColorScheme });
   await page.addInitScript(
-    ({ preference, storageKey }) => {
+    ({ preference, storageKey, promoKey, promoId }) => {
       localStorage.clear();
+      localStorage.setItem(promoKey, promoId);
       if (preference !== null) {
         localStorage.setItem(storageKey, preference);
       }
     },
-    { preference: storedPreference, storageKey: THEME_KEY },
+    {
+      preference: storedPreference,
+      storageKey: THEME_KEY,
+      promoKey: webinarPromo.dismissalStorageKey,
+      promoId: webinarPromo.id,
+    },
   );
 }
 

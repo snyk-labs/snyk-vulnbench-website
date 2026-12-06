@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { dismissedWebinarPromoStorageState } from "./tests/e2e/support/webinar-promo";
 
 const port = 4322;
 const baseURL = `http://127.0.0.1:${port}`;
@@ -12,6 +13,7 @@ export default defineConfig({
   reporter: "line",
   use: {
     baseURL,
+    storageState: dismissedWebinarPromoStorageState(baseURL),
     trace: "retain-on-failure",
   },
   projects: [
