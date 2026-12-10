@@ -1,5 +1,5 @@
 ---
-import { webinarPromo, webinarPromoEndsAt } from "../../config/webinar-promo";
+import { webinarPromo } from "../../config/webinar-promo";
 import WebinarEyebrow from "./WebinarEyebrow.astro";
 
 const { headline, body, cta, id, popupDelayMs, dismissalStorageKey } =
@@ -26,7 +26,6 @@ const { headline, body, cta, id, popupDelayMs, dismissalStorageKey } =
 <script
   is:inline
   define:vars={{
-    endsAt: webinarPromoEndsAt,
     promoId: id,
     delayMs: popupDelayMs,
     storageKey: dismissalStorageKey,
@@ -35,7 +34,6 @@ const { headline, body, cta, id, popupDelayMs, dismissalStorageKey } =
   (() => {
     const dialog = document.querySelector("[data-webinar-dialog]");
     if (!dialog || typeof dialog.showModal !== "function") return;
-    if (Date.now() >= Date.parse(endsAt)) return;
 
     const wasDismissed = () => {
       try {
@@ -65,7 +63,6 @@ const { headline, body, cta, id, popupDelayMs, dismissalStorageKey } =
 
     window.setTimeout(() => {
       if (wasDismissed() || document.querySelector("dialog[open]")) return;
-      if (Date.now() >= Date.parse(endsAt)) return;
       dialog.showModal();
     }, delayMs);
   })();

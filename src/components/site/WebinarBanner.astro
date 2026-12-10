@@ -2,7 +2,6 @@
 import {
   webinarPromo,
   webinarPromoBannerUrl,
-  webinarPromoEndsAt,
 } from "../../config/webinar-promo";
 import WebinarEyebrow from "./WebinarEyebrow.astro";
 
@@ -24,16 +23,6 @@ const { headline, cta } = webinarPromo;
     </a>
   </div>
 </section>
-
-<script is:inline define:vars={{ endsAt: webinarPromoEndsAt }}>
-  (() => {
-    if (Date.now() >= Date.parse(endsAt)) {
-      document
-        .querySelector("[data-webinar-banner]")
-        ?.setAttribute("hidden", "");
-    }
-  })();
-</script>
 
 <style>
   .webinar-banner {
