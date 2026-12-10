@@ -25,7 +25,7 @@ const {
   image = designThemeAssets[designTheme].defaultSocialImage,
   release,
 } = Astro.props;
-const showWebinarPromo = isWebinarPromoActive(new Date());
+const showWebinarPromo = isWebinarPromoActive();
 const site = Astro.site ?? new URL("https://vulnbench.com");
 const canonicalUrl = new URL(canonicalPath, site);
 const imageUrl = new URL(image, site);

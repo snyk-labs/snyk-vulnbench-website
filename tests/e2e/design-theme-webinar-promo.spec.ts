@@ -7,8 +7,8 @@ import {
 import { prepareTheme } from "./support/theme";
 
 test.skip(
-  !isWebinarPromoActive(new Date()),
-  "The webinar promotion has ended, so the build no longer renders it.",
+  !isWebinarPromoActive(),
+  "The webinar promotion is disabled, so the build omits it.",
 );
 
 for (const colorMode of ["light", "dark"] as const) {
