@@ -1,0 +1,80 @@
+---
+const deckPath = "/decks/how-vulnbench-works/index.html";
+---
+
+<section class="section" id="how-it-works" aria-labelledby="deck-title">
+  <div class="container">
+    <div class="section-heading">
+      <p class="eyebrow">Interactive deck</p>
+      <h2 id="deck-title">How VulnBench works</h2>
+    </div>
+  </div>
+
+  <div class="deck">
+    <!-- An iframe keeps the deck's keyboard shortcuts and styles out of the page. -->
+    <iframe
+      src={deckPath}
+      title="How VulnBench works, interactive deck"
+      loading="lazy"
+      allow="fullscreen"
+      data-deck-frame></iframe>
+    <div class="button-row">
+      <button class="button" type="button" data-deck-present hidden>
+        Present full screen
+      </button>
+      <a class="button secondary" href={deckPath} target="_blank" rel="noopener">
+        Open in a new tab
+      </a>
+    </div>
+  </div>
+</section>
+
+<script>
+  const frame = document.querySelector<HTMLIFrameElement>("[data-deck-frame]");
+  const present = document.querySelector<HTMLButtonElement>("[data-deck-present]");
+
+  // iPhone Safari cannot make an iframe full screen; the new-tab link remains.
+  if (frame && present && document.fullscreenEnabled) {
+    present.hidden = false;
+    present.addEventListener("click", async () => {
+      try {
+        await frame.requestFullscreen();
+      } catch {
+        return;
+      }
+      // Hand the arrow keys and space bar to the deck.
+      frame.contentWindow?.focus();
+    });
+  }
+</script>
+
+<style>
+  .deck {
+    display: grid;
+    width: min(calc(100% - 2rem), 84rem);
+    margin-inline: auto;
+    gap: var(--space-4);
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1180 / 1680;
+    border: 1px solid var(--rule-strong);
+    background: #000000;
+  }
+
+  .button[hidden] {
+    display: none;
+  }
+
+  @media (min-width: 48rem) {
+    .deck {
+      width: min(calc(100% - 4rem), 84rem);
+    }
+
+    iframe {
+      aspect-ratio: 16 / 9;
+    }
+  }
+</style>

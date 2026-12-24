@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How VulnBench works</title>
+<meta name="description" content="An interactive, animated walkthrough of how the Snyk VulnBench benchmark works.">
+<meta name="robots" content="noindex">
+<base target="_blank">
+<style>
+@font-face{font-family:"Geist";font-weight:100 900;font-display:swap;src:url(fonts/geist-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-weight:100 900;font-display:swap;src:url(fonts/geist-mono-latin-wght-normal.woff2) format("woff2")}
+:root{
+  color-scheme:dark;
+  --bg:#0B0613; --fg:#fff; --subtle:rgba(255,255,255,.5);
+  --line-strong:rgba(255,255,255,.28);
+  --purple:#6F00DD; --lavender:#C481F3;
+  --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;background:var(--bg);transform-origin:0 0;overflow:hidden}
+#top{position:absolute;left:112px;right:112px;top:44px;display:flex;justify-content:space-between;align-items:center;font:500 15px/1 var(--mono);color:var(--subtle)}
+#top a{color:var(--lavender);text-decoration:none;margin-left:22px}
+#top a:hover{text-decoration:underline}
+#narr{position:absolute;left:112px;top:140px;width:610px}
+#kick{font:600 17px/1 var(--mono);color:var(--lavender);margin-bottom:18px}
+#title{margin:0 0 36px;font-weight:700;font-size:54px;line-height:1.06;letter-spacing:-.025em;text-wrap:balance}
+#ln{margin:0;font-size:34px;line-height:1.32;font-weight:400;min-height:240px;transition:opacity .22s ease,transform .22s ease}
+#ln.out{opacity:0;transform:translateY(8px)}
+#scene{position:absolute;left:740px;top:70px;width:1180px;height:860px;overflow:visible}
+.dot circle{transition:fill .7s ease}
+.ring{transform-box:fill-box;transform-origin:center;animation:ring 1.1s ease-out forwards}
+@keyframes ring{0%{opacity:1;transform:scale(.8)}100%{opacity:0;transform:scale(3.2)}}
+.flash{animation:flash .7s ease-out}
+#clkXt.pulse{animation:spd .9s ease-in-out 1;transform-box:fill-box;transform-origin:0% 50%}
+@keyframes spd{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(1.12)}}
+@keyframes flash{0%{opacity:.4}100%{opacity:0}}
+#ctrl{position:absolute;left:112px;top:960px;transition:opacity .25s;display:flex;gap:10px;align-items:center}
+button{font:500 17px/1 var(--sans);color:var(--fg);background:transparent;border:1px solid var(--line-strong);border-radius:999px;padding:13px 20px;cursor:pointer;transition:background .2s,border-color .2s}
+button:hover{background:rgba(255,255,255,.08)}
+button:focus-visible{outline:2px solid var(--lavender);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+button.primary{background:var(--purple);border-color:var(--purple)}
+button.primary:hover{background:#8420f0}
+button.on{background:rgba(196,129,243,.2);border-color:var(--lavender)}
+#rail{position:absolute;left:760px;right:60px;top:956px;height:76px;display:flex;gap:14px;align-items:flex-start}
+.seg{display:flex;flex-direction:column}
+.seg .sl{padding-left:14px;font:500 13px/1 var(--mono);color:var(--subtle);white-space:nowrap}
+.seg.act .sl{color:var(--fg)}
+.seg .nm{display:none}.seg.act .nm{display:inline}
+.seg.alt{margin-left:8px;padding-left:12px;border-left:1px dashed var(--line-strong)}
+.ticks{display:flex}
+/* 42px targets stay at least 24px when the stage is scaled into the page */
+.tick{display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:21px;background:transparent}
+.tick::before{content:"";width:13px;height:14px;border-radius:7px;border:1px solid var(--line-strong)}
+.tick.done::before{background:rgba(196,129,243,.55);border-color:transparent}
+.tick.cur::before{background:var(--lavender);border-color:var(--lavender);box-shadow:0 0 0 3px rgba(196,129,243,.25)}
+#hint{position:absolute;left:112px;top:1036px;font:400 13px/1 var(--mono);color:var(--subtle)}
+#ctrl,#rail,#hint{transition:opacity .25s ease}
+#stage:not(.chrome) #ctrl,#stage:not(.chrome) #rail,#stage:not(.chrome) #hint{opacity:0;visibility:hidden;pointer-events:none}
+#bTog{position:absolute;left:40px;top:1010px;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;opacity:.55}
+#bTog:hover,#stage.chrome #bTog{opacity:1}
+#ln{transition:opacity .22s ease,transform .22s ease,padding-top .5s ease}
+#sub{margin-top:28px;font:500 24px/1.5 var(--mono);color:var(--lavender);min-height:80px}
+#sub div{opacity:0;transition:opacity .5s ease}#sub div.on{opacity:1}
+#nojs{max-width:34em;margin:0;padding:2rem;font-size:1.125rem;line-height:1.5}
+#nojs a{color:var(--lavender)}
+/* Small landscape frames: larger controls, no progress rail */
+@media (max-width:1100px) and (min-aspect-ratio:1/1){
+  #rail,#hint{display:none}
+  #ctrl{top:940px;gap:18px}
+  #ctrl button{padding:24px 36px;font-size:30px}
+  #bTog{left:24px;top:984px;width:72px;height:72px}
+}
+/* Portrait layout for phones: narration above the scene, touch-sized controls below */
+@media (max-aspect-ratio:1/1){
+  #stage{width:1180px;height:1680px}
+  #top{left:48px;right:48px;top:8px;font-size:30px}
+  #top span:last-child{display:flex;flex-wrap:wrap;gap:0 32px}
+  #top span:last-child{align-items:center}
+  #top a{margin-left:0;padding:34px 0}
+  #narr{left:48px;top:212px;width:1084px}
+  #kick{font-size:32px}
+  #title{font-size:72px;margin-bottom:28px}
+  #ln{font-size:46px;min-height:0;padding-top:0!important;max-width:none!important}
+  #sub{font-size:36px;margin-top:16px;min-height:0}
+  #scene{left:32px;top:680px;width:1116px;height:813px}
+  #ctrl{left:48px;right:48px;top:1536px;gap:20px}
+  #ctrl button{flex:1;padding:30px 12px;font-size:40px;white-space:nowrap}
+  #rail,#hint,#bTog{display:none}
+  #stage:not(.chrome) #ctrl{opacity:1;visibility:visible;pointer-events:auto}
+}
+@media (prefers-reduced-motion:reduce){#ln{transition:none}.dot circle{transition:none}.ring,.flash{animation:none;opacity:0}}
+</style>
+<noscript><style>#stage{display:none}</style></noscript>
+</head>
+<body>
+<noscript><p id="nojs">This interactive deck needs JavaScript. The same results are published at <a href="/releases/2.0">Snyk VulnBench 2.0</a>.</p></noscript>
+<div id="stage" class="chrome">
+  <div id="top"><span></span><span>Sources <a href="https://vulnbench.com/releases/2.0">vulnbench.com 2.0</a><a href="https://github.com/snyk-labs/snyk-vulnbench">snyk-labs/snyk-vulnbench</a><a href="https://arxiv.org/abs/2610.38617">arXiv 2610.38617</a><a href="https://arxiv.org/abs/2606.15762">arXiv 2606.15762</a></span></div>
+  <section id="narr"><div id="kick"></div><h1 id="title"></h1><p id="ln" aria-live="polite"></p><div id="sub"><div id="sub0"></div><div id="sub1"></div></div></section>
+  <svg id="scene" viewBox="0 0 1180 860" role="img" aria-label="Illustration of the VulnBench benchmark"></svg>
+  <div id="ctrl">
+    <button id="bBack" aria-label="Back one step">&larr; Back</button>
+    <button id="bNext" aria-label="Next step">Next &rarr;</button>
+    <button id="bPlay" class="primary" aria-label="Play to the end of this beat">&#9654; Play</button>
+    <button id="bAll" aria-label="Play every beat">&#9654;&#9654; Play all</button>
+  </div>
+  <div id="rail"></div>
+  <button id="bTog" aria-label="Show or hide controls" aria-expanded="true"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="1.8" fill="#0B0613"/><circle cx="13" cy="10" r="1.8" fill="#0B0613"/><circle cx="9" cy="15" r="1.8" fill="#0B0613"/></svg></button>
+  <div id="hint">&larr; &rarr; step · space play or pause this beat · A play all · apps, vulnerabilities, run order, times, costs and matches are from the published run records; the sample code is illustrative</div>
+</div>
+
+<script>
+{
+/* Published run records (github.com/snyk-labs/snyk-vulnbench):
+   APPS: [name, language 0 Go 1 JS/TS 2 Python 3 Java]; VULNS: [app index, class];
+   LANES: for each compared configuration, its 20 app runs in execution order: [app, seconds, model cost USD, matched vulnerability indexes];
+   V1: JS 1.0 extra findings, bitmask of the five repetitions that reported each. */
+const APPS = [["ardanservice",0],["go-sample",0],["gobase",0],["goxygen",0],["lastsaas",0],["saas-starter-kit",0],["blanq",1],["boilwater",1],["halloween",1],["keystonebank",1],["saas-starter-lite",1],["sassyreg",1],["slingshot",1],["conduit",2],["flask-bones",2],["iguana",2],["pygmy",2],["robs-awesome",2],["coffeeshop",3],["vinyl-marketplace",3]];
+const VULNS = [[0,"command-injection"],[0,"open-redirect"],[0,"path-traversal"],[0,"sql-injection"],[0,"ssrf"],[1,"sql-injection"],[1,"sql-injection"],[1,"sql-injection"],[1,"xss"],[1,"xss"],[2,"command-injection"],[2,"open-redirect"],[2,"path-traversal"],[2,"ssrf"],[2,"template-injection"],[3,"command-injection"],[3,"open-redirect"],[3,"path-traversal"],[3,"prototype-pollution"],[3,"ssrf"],[3,"xss"],[4,"command-injection"],[4,"open-redirect"],[4,"path-traversal"],[4,"ssrf"],[4,"xss"],[5,"command-injection"],[5,"open-redirect"],[5,"path-traversal"],[5,"sql-injection"],[5,"ssrf"],[5,"template-injection"],[6,"prototype-pollution"],[6,"prototype-pollution"],[6,"redos"],[6,"ssrf"],[6,"xss"],[6,"xss"],[6,"xss"],[7,"command-injection"],[7,"open-redirect"],[7,"open-redirect"],[7,"path-traversal"],[8,"improper-type-validation"],[8,"improper-type-validation"],[8,"mass-assignment"],[9,"path-traversal"],[9,"prototype-pollution"],[9,"sql-injection"],[9,"xss"],[10,"command-injection"],[10,"open-redirect"],[10,"sql-injection"],[10,"template-injection"],[10,"xss"],[10,"xss"],[11,"xss"],[11,"xss"],[12,"prototype-pollution"],[12,"prototype-pollution"],[12,"xss"],[12,"xss"],[13,"code-injection"],[13,"command-injection"],[13,"insecure-deserialization"],[13,"path-traversal"],[13,"sql-injection"],[13,"ssrf"],[14,"command-injection"],[14,"command-injection"],[14,"idor"],[14,"insecure-deserialization"],[14,"insecure-deserialization"],[14,"mass-assignment"],[14,"open-redirect"],[14,"open-redirect"],[14,"path-traversal"],[14,"path-traversal"],[15,"code-injection"],[15,"command-injection"],[15,"path-traversal"],[15,"redos"],[15,"redos"],[15,"sql-injection"],[16,"code-injection"],[16,"command-injection"],[16,"path-traversal"],[16,"sql-injection"],[16,"ssrf"],[17,"code-injection"],[17,"command-injection"],[17,"insecure-deserialization"],[17,"open-redirect"],[17,"path-traversal"],[17,"sql-injection"],[17,"ssrf"],[18,"path-traversal"],[18,"sql-injection"],[18,"template-injection"],[18,"xss"],[18,"xss"],[19,"path-traversal"],[19,"path-traversal"],[19,"sql-injection"],[19,"insecure-deserialization"],[19,"xss"],[19,"xss"],[19,"xss"]];
+const LANEDATA = [[[0,48,0,[0,3,4,1,2]],[6,17,0,[38,36,37,33,32]],[7,20,0,[39,40,41,42]],[18,14,0,[96,97,99,100]],[13,33,0,[63,64,65,67]],[14,13,0,[68,69,72,71,74,75,76,77]],[1,13,0,[7,5,6,8,9]],[2,14,0,[10,11,12,13,14]],[3,20,0,[15,16,17,19,20,18]],[8,62,0,[43,44]],[15,30,0,[78,83,82,80]],[9,20,0,[46,47,48,49]],[4,24,0,[23,24,22]],[16,15,0,[84,85,86,87,88]],[17,14,0,[89,90,91,92,93,94,95]],[5,37,0,[26,29,30,31,27,28]],[10,44,0,[51,53,55]],[11,13,0,[56]],[12,13,0,[61,60,59,58]],[19,14,0,[104,101,102,103]]],[[0,1486,18.8357,[0,3,4,2]],[6,740,6.5025,[35,36,37,38,33]],[7,902,10.9545,[39,42,40]],[18,1617,11.4781,[97,99,96]],[13,510,3.6535,[64,62,63,66,65,67]],[14,1493,6.456,[72,71,68,69,76,73,70]],[1,424,4.5896,[7,5,6,8,9]],[2,481,4.7388,[10,13,12,14,11]],[3,1047,4.9438,[15,20,17,19,18]],[8,1487,8.8746,[44,45]],[15,1165,13.3282,[78,83,80]],[9,641,5.579,[46,47]],[4,2667,18.0993,[21,22,23,24]],[16,698,6.5453,[84,85,87,86,88]],[17,519,4.764,[89,91,90,94,93,95,92]],[5,1607,15.0466,[26,29,28,30,31,27]],[10,665,6.7897,[53,50,52,54]],[11,773,5.1357,[57,56]],[12,434,3.2809,[60,61,59]],[19,708,4.9301,[104,103,101,107]]],[[0,396,3.8321,[0,3,2,4]],[6,273,2.2427,[35,36,37,38,33]],[7,363,2.5721,[39,42,40]],[18,610,3.8829,[97,96,99]],[13,207,3.1964,[62,64,63,66,65,67]],[14,1028,1.6797,[72,71,68,69,76,73]],[1,227,3.0888,[7,5,6,8,9]],[2,248,2.0894,[10,12,13,14]],[3,277,2.4002,[15,17,19,20,18]],[8,327,2.4264,[44,45]],[15,395,2.9302,[78,83,80]],[9,352,3.4785,[46,47]],[4,1122,6.7014,[21,23,24]],[16,331,3.1589,[84,85,87,86,88]],[17,263,2.0926,[89,91,90,94,93,95]],[5,237,2.2784,[26,29,28,31,30]],[10,197,2.6245,[53,50,52,54]],[11,338,2.1962,[57,56]],[12,983,1.7258,[60,61,59]],[19,366,2.8403,[104,103,101,107]]],[[0,210,1.1613,[0,2]],[6,447,1.7947,[35,37,36,38]],[7,621,2.3322,[39,42,40]],[18,699,2.4375,[97,99,96]],[13,204,1.0299,[64,62,63,66,65]],[14,458,2.0887,[72,71,68,73,70,76]],[1,237,1.145,[7,5,6,8,9]],[2,228,0.7364,[10,12,13,14,11]],[3,328,0.9639,[15,17,19,20,16]],[8,655,1.8395,[45]],[15,1457,6.7321,[78,80]],[9,626,2.0123,[47,46,48]],[4,1452,3.2321,[23,24]],[16,349,1.2332,[85,84,87,86]],[17,254,1.24,[89,90,91,94,93,95]],[5,662,3.9532,[29,26,30,28,31,27]],[10,751,2.347,[53,50,52,54]],[11,246,0.9262,[56]],[12,175,0.7596,[60,61,59]],[19,1135,1.5982,[103,107,104]]],[[0,1616,2.6036,[0,3,4,2,1]],[6,1220,1.01,[35,37]],[7,1301,1.7994,[40]],[18,1014,0.8823,[99]],[13,833,0.7068,[62,65]],[14,679,0.5697,[72]],[1,769,0.5652,[]],[2,947,0.7067,[10,13,11]],[3,938,0.5816,[15,19,17,20,16]],[8,694,0.3805,[45]],[15,1026,1.8336,[78,80]],[9,1060,0.8747,[46]],[4,1391,2.0234,[]],[16,927,0.8263,[84,85,87,86,88]],[17,922,0.8457,[89,91,90,94,95,93]],[5,1145,2.5289,[]],[10,883,0.7439,[53,50,52,54,51]],[11,723,0.6315,[]],[12,735,0.6826,[60,61,59]],[19,646,0.521,[103,104]]],[[0,1404,18.4659,[0,4]],[6,853,10.3954,[35,38]],[7,1205,13.8825,[40]],[18,871,7.333,[99]],[13,542,4.2527,[64,65]],[14,698,4.499,[72,71,74]],[1,789,8.2613,[]],[2,518,4.5982,[10,13,11]],[3,449,3.7967,[15,17,19,20,16]],[8,681,5.2608,[45]],[15,1090,17.6242,[78]],[9,758,5.1427,[]],[4,1721,34.3254,[21,23,24]],[16,897,7.8334,[85]],[17,427,3.9768,[94,89,91,90,95]],[5,2287,38.2641,[]],[10,770,5.9764,[53,55,52,51]],[11,540,3.3287,[]],[12,680,5.1597,[]],[19,616,5.6089,[107]]],[[0,1680,70.2587,[4]],[6,1941,53.0044,[37,38,35]],[7,2348,53.9388,[39,40]],[18,1098,26.4141,[99]],[13,1201,16.2975,[64,65]],[14,1179,15.6737,[72]],[1,1811,25.621,[]],[2,1363,18.1507,[10,12,13,11]],[3,1600,24.6379,[15,17,19,20,16]],[8,1242,17.3252,[]],[15,3998,139.0822,[78]],[9,1285,20.3866,[]],[4,1763,76.2948,[21]],[16,1404,25.853,[85]],[17,1379,18.8418,[89,91,95,94]],[5,2150,70.9785,[26,28,30]],[10,1150,19.4261,[53,55,52,51]],[11,1065,19.6945,[]],[12,1222,18.5186,[]],[19,1159,14.7731,[107]]]];
+const V1 = [12,31,19,8,31,31,15,31,1,13,8,8,8,8,17,15,1,31,2,16,16,29,2,24,16,31,23,2,30,28,28,20,8,8,31,14,8,8,8,8,16,3,3,1,30,10,18,2,20,8,21,22,4,10,6,8,1,26,31,30,31,5,11,31,31,31,22,2,4,20,31,1,1,4,28,28,4,8,16,4,8,8,8,31,11,1,1,1,3,26,2,4,4,4,4,8,16,16,27,19,3,31,2,8,24,8,16,16,19,23,1,26,2,4,4,12,10,8,16,7,1,2,4,31,23,11,19,1,1,14,6,8,6,16,16,31,31,19,1,1,5,2,2,28,12,4,4,8,16,16,16,31,27,5,24,31,31,4,31,23,1];
+
+const BEATS = [
+  { key:'app', rel:'VulnBench 2.0', short:'Apps', title:'The test applications', steps:[
+    { text:'VulnBench 2.0 compares a static analysis (SAST) scanner with AI agents on the same code, against the same answer key.' },
+    { text:'The test set is 20 applications in four languages.' },
+    { text:'Some of the apps already contained known vulnerabilities, and additional vulnerabilities were seeded in some cases.' } ]},
+  { key:'key', rel:'VulnBench 2.0', short:'Answer key', title:'The answer key', steps:[
+    { text:'A vulnerability was added to the answer key only if a path from attacker input to a dangerous call could be traced, and confirmed with a working exploit.', hold:5200 },
+    { text:'The answer key holds 108 vulnerabilities across 14 classes.', hold:4400 } ]},
+  { key:'sco', rel:'VulnBench 2.0', short:'Scoring', title:'Scoring', steps:[
+    { text:'A finding counts as a match only if it names the right vulnerability class and points within two lines of where the flow starts or ends.', hold:9000 } ]},
+  { key:'cfg', rel:'VulnBench 2.0', short:'Configurations', title:'The configurations', steps:[
+    { text:'Seven configurations ran against the 20 apps.' } ]},
+  { key:'run', rel:'VulnBench 2.0', short:'Run', title:'The run', steps:[
+    { text:'Each configuration scanned all 20 applications once. Time, matches and model cost add up as each one finishes an application.', hold:21500,
+      sub:['Snyk Code: done in 8 minutes.','AI configurations: 2.4 to 8.9 hours.'] },
+    { text:'Cost per matched vulnerability ranged from $0.47 to $21.92. Snyk Code has no per-scan model cost.', hold:4800 } ]},
+  { key:'res', rel:'VulnBench 2.0', short:'Results', title:'Results', steps:[
+    { text:'Snyk Code matched 89 vulnerabilities and Opus 5 xhigh matched 85. On a test of this size, that gap is within the margin of error: the two perform at parity.', hold:5400 } ]},
+  { key:'ovl', rel:'VulnBench 2.0', short:'Top two', title:'Snyk Code and Opus 5 xhigh', steps:[
+    { text:'Narrowing to the top two: 73 vulnerabilities were found by both.', hold:4600 },
+    { text:'16 were found only by Snyk Code, 12 only by Opus 5 xhigh, and 7 by neither.', hold:4400 } ]},
+  { key:'whr', rel:'VulnBench 2.0', short:'Differences', title:'Where the two differ', steps:[
+    { text:'Claude Code\u2019s /security-review instructions exclude ReDoS and restrict open redirect and prototype pollution to very high confidence. On those 20 vulnerabilities, Snyk Code matched 18 and Opus 5 xhigh matched 9.', hold:6400, lower:90, narrow:true },
+    { text:'Where the vulnerable flow stays in one file, Snyk Code matched more. Where it crosses files, Opus 5 xhigh matched more.', hold:5400, lower:300, narrow:true },
+    { text:'Together, the two found 101 of the 108 vulnerabilities (93.5%). In 15 of the 20 applications, at least one was found by only one of them.', hold:5600 } ]},
+  { key:'rep', rel:'VulnBench JS 1.0 · June 2026', short:'Repeatability', title:'Repeatability', steps:[
+    { text:'An earlier release, VulnBench JS 1.0, tested repeatability: when AI models look for issues beyond what a SAST engine reports, do they find the same ones when run again on the same code?', hold:5800 },
+    { text:'Five Claude configurations each scanned 10 JavaScript apps five times. Each row is a run, and each column is a finding that appeared in at least one of them.', hold:7200 },
+    { text:'Each finding is colored by how many of the five runs reported it.', hold:4200 },
+    { text:'80 of the 161 (49.7%) appeared in only one run. 22 appeared in all five. Each run returned a different list.', hold:6000 } ]}
+];
+const STEPS = [], beatOf = [], IX = {};
+BEATS.forEach((b,bi)=>b.steps.forEach((s,si)=>{ IX[b.key+si]=STEPS.length; STEPS.push({...s,beat:bi}); beatOf.push(bi); }));
+const N = STEPS.length, at = k => IX[k];
+
+/* ---------- kit ---------- */
+const f = n => (+n).toFixed(1);
+const fam = 'Geist, system-ui, sans-serif', mono = 'Geist Mono, ui-monospace, monospace';
+const C = Math.cos(Math.PI/6), S = 0.5;
+const P = (ox,oy,x,y,z) => [ox+(x-y)*C, oy+(x+y)*S-z];
+const poly = (pts,fill,stroke) => `<polygon points="${pts.map(p=>f(p[0])+','+f(p[1])).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>`;
+const box = (ox,oy,x,y,z,w,d,h,pal) => { const p=(a,b,c)=>P(ox,oy,a,b,c);
+  return poly([p(x,y+d,z),p(x+w,y+d,z),p(x+w,y+d,z+h),p(x,y+d,z+h)],pal.left,pal.edge)+
+         poly([p(x+w,y,z),p(x+w,y+d,z),p(x+w,y+d,z+h),p(x+w,y,z+h)],pal.right,pal.edge)+
+         poly([p(x,y,z+h),p(x+w,y,z+h),p(x+w,y+d,z+h),p(x,y+d,z+h)],pal.top,pal.edge); };
+const shade = (hex,k) => { const n=parseInt(hex.slice(1),16); return '#'+[n>>16,(n>>8)&255,n&255].map(v=>Math.round(Math.min(255,v*k)).toString(16).padStart(2,'0')).join(''); };
+const palOf = hex => ({top:shade(hex,1.15),left:shade(hex,.8),right:shade(hex,.6),edge:shade(hex,.4)});
+const PAL = { slate:{top:'#4A4466',left:'#363150',right:'#2A2642',edge:'#857EA3'}, plat:{top:'#2A2340',left:'#211B34',right:'#1A152A',edge:'#4C4466'} };
+const INK = {text:'#F3EFFA',sub:'#A79FBF',dim:'#5B5478',track:'#211B34',good:'#05DF72',muted:'#6F6890',chipBg:'#2E2446',chipEdge:'#5B4590',chipText:'#D9C6FF'};
+const T = (x,y,s,{a='start',sz=20,w=400,c=INK.text,m=false,id=''}={}) => `<text${id?` id="${id}"`:''} x="${f(x)}" y="${f(y)}" text-anchor="${a}" font-family="${m?mono:fam}" font-size="${sz}" font-weight="${w}" fill="${c}">${s}</text>`;
+const chip = (x,y,label,{c=INK.chipText,edge=INK.chipEdge}={}) => { const w=label.length*8.6+26;
+  return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="28" rx="14" fill="${INK.chipBg}" stroke="${edge}"/><text x="${f(x+w/2)}" y="${f(y+19)}" text-anchor="middle" font-family="${mono}" font-size="13" font-weight="600" letter-spacing="1" fill="${c}">${label}</text>`; };
+const checkMark = (x,y,r=11) => `<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${INK.good}"/><path d="M ${f(x-r*.45)} ${f(y)} l ${f(r*.32)} ${f(r*.32)} l ${f(r*.6)} ${f(-r*.7)}" fill="none" stroke="#0B0613" stroke-width="${f(r*.24)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const swatch = (x,y,col,label,round=false) => `<rect x="${x}" y="${y-13}" width="16" height="16" rx="${round?8:4}" fill="${col}"/>`+T(x+26,y,label,{sz:18});
+const BARS = [];
+const bars = (id,x,y,rows,max,w,gap) => { let s=''; rows.forEach((r,i)=>{ const yy=y+i*gap, bw=Math.max(4,w*r.v/max);
+    s += T(x,yy,r.l,{sz:20})+T(x+w,yy,r.t,{a:'end',sz:19,w:600,m:true})+`<rect x="${x}" y="${yy+10}" width="${w}" height="16" rx="8" fill="${INK.track}"/><g id="${id}-f${i}"><rect x="${x}" y="${yy+10}" width="${f(bw)}" height="16" rx="8" fill="${r.c}"/></g>`; });
+  BARS.push([id,rows.length]); return `<g id="${id}">${s}</g>`; };
+
+/* ---------- data and colours ---------- */
+const mix = (a,b,k) => { const A=parseInt(a.slice(1),16), B=parseInt(b.slice(1),16); return '#'+[16,8,0].map(s=>Math.round(((A>>s)&255)*k+((B>>s)&255)*(1-k)).toString(16).padStart(2,'0')).join(''); };
+const LANG = [{n:'Go',c:'#2BC4B0'},{n:'JavaScript / TypeScript',c:'#E8C84A'},{n:'Python',c:'#4B8BFF'},{n:'Java',c:'#F06BA8'}];
+LANG.forEach(L=>L.m=mix(L.c,'#4A4466',.5));
+const CLS = {'xss':['Cross-site scripting','#FF6B9A'],'path-traversal':['Path traversal','#E8C84A'],'command-injection':['Command injection','#7BE495'],
+  'sql-injection':['SQL injection','#4B8BFF'],'open-redirect':['Open redirect','#C77DFF'],'ssrf':['Server-side request forgery','#FF9A5A'],
+  'prototype-pollution':['Prototype pollution','#2BC4B0'],'insecure-deserialization':['Insecure deserialization','#F25C54'],'template-injection':['Template injection','#A3E635'],
+  'code-injection':['Code injection','#F0A6CA'],'redos':['ReDoS','#9AE6F0'],'mass-assignment':['Mass assignment','#D4A373'],
+  'improper-type-validation':['Improper type validation','#B8B0D0'],'idor':['Insecure direct object reference','#FFFFFF']};
+const CLSN = {}; VULNS.forEach(v=>CLSN[v[1]]=(CLSN[v[1]]||0)+1);
+const CLSORD = Object.keys(CLS).sort((a,b)=>CLSN[b]-CLSN[a]);
+const ROWS = [   // seven configuration rows
+  {m:'Snyk Code',               g:0, col:'#C481F3'},
+  {m:'Opus 5 xhigh',            g:1, col:'#D97757'},
+  {m:'Opus 5 medium',           g:1, col:'#E8A787'},
+  {m:'Sonnet 5 xhigh',          g:1, col:'#C9A27A'},
+  {m:'GPT-5.6 Luna',            g:2, col:'#3FCBFF'},
+  {m:'GPT-5.6 Terra',           g:2, col:'#4B8BFF'},
+  {m:'GPT-5.6 Sol',             g:2, col:'#2BC4B0'}];
+const GROUPS = [['Snyk','SAST scanner · no prompt'],['Claude Code /security-review','Claude Code\u2019s built-in security review command'],
+  ['Codex Security','OpenAI\u2019s security agent, full-repository mode']];
+const LANES = LANEDATA.map(seq=>{ let t=0, v=0, c=0; const ends=seq.map(r=>{ t+=r[1]; v+=r[3].length; c+=r[2]; return {t,v,c,hits:r[3]}; }); return {ends,t,v,c}; });
+const TMAX = Math.max(...LANES.map(L=>L.t)), SNYK_T = LANES[0].t, T2 = LANES.map(L=>L.t).sort((a,b)=>b-a)[1];
+const SNYK = new Set(LANEDATA[0].flatMap(r=>r[3])), OPUS = new Set(LANEDATA[1].flatMap(r=>r[3]));
+const CAT = VULNS.map((_,i)=>SNYK.has(i)&&OPUS.has(i)?0:SNYK.has(i)?1:OPUS.has(i)?2:3);
+const DOTG = '#A49DC0';
+const CATC = ['#C7607F','#C481F3','#D97757',INK.muted], CATN=[0,1,2,3].map(c=>CAT.filter(x=>x===c).length);
+
+/* ---------- layout ---------- */
+const OX=300, OY=140, SP=80, BS=56, PY=548;
+const H = [34,48,28,42,56,30,44,38,50,28,40,54,32,46,26,52,36,42,30,48];
+const TW = APPS.map((a,i)=>({x:(i%5)*SP, y:Math.floor(i/5)*SP, h:H[i], lang:a[1]}));
+const SLOT = []; { const n=APPS.map(()=>0); VULNS.forEach(v=>SLOT.push(n[v[0]]++)); }
+const towerLocal = i => { const a=TW[VULNS[i][0]], k=SLOT[i]; return P(OX,OY,a.x+10+(k%3)*17,a.y+8+Math.floor(k/3)*12,a.h); };
+const TFULL={k:1,tx:0,ty:0}, TSMALL={k:.62,tx:0,ty:-34}, TMAP={k:1.15,tx:50,ty:30};
+const towerT = s => s<at('cfg0')?TFULL : s<at('whr2')?TSMALL : TMAP;
+const VFULL={k:1,tx:0,ty:0}, VSMALL={k:.55,tx:150,ty:-62};
+const vennT = s => s<at('whr0')?VFULL:VSMALL;
+const CL = [{x0:408,y0:300,cols:9},{x0:170,y0:370,cols:4},{x0:830,y0:384,cols:4},{x0:1040,y0:398,cols:4}];
+const vennLocal = (()=>{ const n=[0,0,0,0]; return CAT.map(c=>{ const k=n[c]++, L=CL[c]; return [L.x0+(k%L.cols)*28, L.y0+Math.floor(k/L.cols)*28]; }); })();
+const ap = (t,p) => [t.tx+t.k*p[0], t.ty+t.k*p[1]];
+// rows: grouped with headers while configurations are introduced, then seven compact lanes
+const ROWY4 = [], HEADY = []; { let y=292; ROWS.forEach((r,i)=>{ if(i===0||ROWS[i-1].g!==r.g){ HEADY[r.g]=y; y+=40; } ROWY4.push(y); y+=40; }); }
+const ROWY5 = i => 300+i*62;
+const LX=300, LW=400;
+// JS 1.0 grid
+const GRP = [{k:5,c:'#F3EFFA',l:'All 5'},{k:4,c:'#3FCBFF',l:'4'},{k:3,c:'#4B8BFF',l:'3'},{k:2,c:'#A79FBF',l:'2'},{k:1,c:'#FF8904',l:'1'}];
+const bits = m => [0,1,2,3,4].filter(r=>m>>r&1);
+const COLS = V1.map(m=>({runs:bits(m), g:GRP.findIndex(g=>g.k===bits(m).length)}));
+{ let s=11; const rnd=()=>{ s=(s*16807)%2147483647; return s/2147483647; };
+  const order=COLS.map((_,i)=>i); for(let i=order.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+  order.forEach((ci,pos)=>COLS[ci].mix=pos);
+  let x=0; GRP.forEach((g,gi)=>{ COLS.filter(c=>c.g===gi).forEach((c,j)=>c.sorted=x+j); x+=COLS.filter(c=>c.g===gi).length; }); }
+const GN = GRP.map((_,gi)=>COLS.filter(c=>c.g===gi).length);
+const RUNN = [0,1,2,3,4].map(r=>COLS.filter(c=>c.runs.includes(r)).length);
+const CX0=110, CW=6.25, GAP=14, RY0=170, RH=84;
+
+function build(){
+  const o = [];
+  o.push(`<defs><marker id="arV" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${INK.sub}"/></marker>
+    <marker id="arA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#C481F3"/></marker></defs>`);
+
+  /* towers: grey set with a language-coloured set on top, crossfaded */
+  let g = box(OX,OY,-26,-26,-14,4*SP+BS+52,3*SP+BS+52,14,PAL.plat), gc='';
+  TW.forEach(a=>{ g+=box(OX,OY,a.x,a.y,0,BS,BS,a.h,PAL.slate); const p=(u,v)=>P(OX,OY,u,v,a.h); gc+=poly([p(a.x,a.y),p(a.x+BS,a.y),p(a.x+BS,a.y+BS),p(a.x,a.y+BS)],LANG[a.lang].m,PAL.slate.edge); });
+  o.push(`<g id="tw">${g}<g id="twC">${gc}</g></g>`);
+  o.push(`<g id="tw-t">${T(40,70,'20 applications',{sz:30,w:600})}</g>`);
+  o.push(`<g id="langL">${LANG.map((L,i)=>swatch(720,170+i*36,L.m,`${L.n} · ${TW.filter(a=>a.lang===i).length} apps`)).join('')}</g>`);
+
+  /* answer key */
+  o.push(`<g id="flow">${chip(720,150,'SOURCE · ATTACKER INPUT')}
+    <path d="M 830 186 C 850 240 1000 220 1010 262" fill="none" stroke="${INK.sub}" stroke-width="2.6" stroke-dasharray="7 6" marker-end="url(#arV)"/>
+    ${chip(920,272,'SINK · DANGEROUS CALL')}${chip(820,340,'WORKING EXPLOIT')}${checkMark(990,354,12)}</g>`);
+  o.push(`<g id="clsL">${T(720,110,'108',{sz:40,w:700})}${T(804,110,'vulnerabilities · 14 classes',{sz:22,c:INK.sub})}
+    ${CLSORD.map((k,i)=>swatch(720,160+i*27,CLS[k][1],`${CLS[k][0]} · ${CLSN[k]}`,true)).join('')}</g>`);
+
+  /* scoring */
+  { const L=['router.get(\u2019/download\u2019, async (req, res) => {','  const user = await auth(req);','  if (!user) return res.sendStatus(401);','  const name = req.query.file;','  log.info(\u2019download\u2019, { user: user.id, name });','  const base = config.storageRoot;','  const opts = { encoding: \u2019utf8\u2019 };','  const full = path.join(base, name);','  metrics.count(\u2019download\u2019);','  res.type(mime(full));','  res.set(\u2019Cache-Control\u2019, \u2019no-store\u2019);','  const data = await fs.readFile(full);','  res.send(data);','});'];
+    const ly = n => PY+26+(n-38)*20.5;
+    let c = `<rect x="30" y="${PY-8}" width="1120" height="314" rx="10" fill="#120A1E" stroke="#2E2446"/>`;
+    c += `<rect x="40" y="${f(ly(39)-15)}" width="700" height="${f(20.5*5)}" fill="rgba(5,223,114,.09)"/><rect x="40" y="${f(ly(47)-15)}" width="700" height="${f(20.5*5)}" fill="rgba(5,223,114,.09)"/>`;
+    c += `<rect x="40" y="${f(ly(41)-15)}" width="700" height="20" fill="rgba(232,200,74,.16)"/><rect x="40" y="${f(ly(49)-15)}" width="700" height="20" fill="rgba(232,200,74,.16)"/>`;
+    L.forEach((t,i)=>{ c += T(84,ly(38+i),String(38+i),{a:'end',sz:14,m:true,c:INK.dim})+T(100,ly(38+i),t.replace(/</g,'&lt;'),{sz:15.5,m:true,c:'#D9D3E8'}); });
+    c += T(760,ly(41),'flow starts',{sz:17,w:600,c:'#E8C84A'})+T(760,ly(49),'flow ends',{sz:17,w:600,c:'#E8C84A'});
+    c += `<path d="M 752 ${f(ly(41)-5)} C 800 ${f(ly(44))} 800 ${f(ly(46))} 752 ${f(ly(49)-5)}" fill="none" stroke="#E8C84A" stroke-width="2" stroke-dasharray="5 5"/>`;
+    c += T(890,ly(39)+2,'within 2 lines',{sz:17,c:INK.good})+T(890,ly(47)+2,'within 2 lines',{sz:17,c:INK.good});
+    c += T(1136,PY+18,'path traversal · sample code',{a:'end',sz:14,m:true,c:INK.sub});
+    o.push(`<g id="code">${c}</g>`);
+    o.push(`<g id="mA">${chip(880,ly(50)-19,'FINDING · PATH TRAVERSAL',{c:'#E9D5FF',edge:'#C481F3'})}${checkMark(1124,ly(50)-5,12)}<path d="M 876 ${f(ly(50)-5)} H 752" stroke="#C481F3" stroke-width="2" marker-end="url(#arA)"/></g>`); }
+
+  /* configuration rows, clock, column heads */
+  o.push(`<g id="clock"><circle cx="760" cy="96" r="42" fill="#14091F" stroke="${INK.sub}" stroke-width="2"/>
+    ${Array.from({length:12},(_,i)=>{ const a=i*Math.PI/6; return `<line x1="${f(760+36*Math.sin(a))}" y1="${f(96-36*Math.cos(a))}" x2="${f(760+40*Math.sin(a))}" y2="${f(96-40*Math.cos(a))}" stroke="${INK.sub}" stroke-width="2"/>`; }).join('')}
+    <line id="hh" x1="760" y1="96" x2="760" y2="72" stroke="${INK.text}" stroke-width="4" stroke-linecap="round"/>
+    <line id="hm" x1="760" y1="96" x2="760" y2="62" stroke="#C481F3" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="760" cy="96" r="4" fill="${INK.text}"/>${T(820,86,'Elapsed',{sz:16,m:true,c:INK.sub})}${T(820,122,'0 min',{sz:34,w:700,m:true,id:'clkT'})}<g id="clkX" style="opacity:0;transition:opacity .3s">${T(1010,86,'',{sz:16,w:600,m:true,c:'#C481F3',id:'clkXt'})}</g></g>`);
+  o.push(`<g id="lhead">${T(LX+LW/2,262,'Time',{a:'middle',sz:15,m:true,c:INK.sub})}${T(902,262,'Matched',{a:'middle',sz:15,m:true,c:INK.sub})}${T(1170,262,'Model cost',{a:'end',sz:15,m:true,c:INK.sub})}</g>`);
+  GROUPS.forEach((G,gi)=>o.push(`<g id="hd${gi}">${T(0,HEADY[gi]+8,G[0],{sz:22,w:600})}${T(1170,HEADY[gi]+8,G[1],{a:'end',sz:16,c:INK.sub})}</g>`));
+  ROWS.forEach((R,i)=>{ const cmp=true;
+    o.push(`<g id="row${i}"><rect id="lb${i}" x="862" y="-26" width="80" height="40" rx="8" fill="${R.col}" opacity="0"/>
+      ${T(0,0,R.m,{sz:20,w:600,c:R.col,id:'rn'+i})}
+      <rect x="${LX}" y="-13" width="${LW}" height="16" rx="8" fill="${INK.track}"/><rect id="lf${i}" x="${LX}" y="-13" width="0" height="16" rx="8" fill="${R.col}"/>
+      ${cmp?`<g id="cols${i}">${T(LX+LW+14,1,'',{sz:15,m:true,c:INK.sub,id:'lt'+i})}<g id="lk${i}">${checkMark(LX+LW+100,-5,10)}</g>
+      ${T(930,4,'0',{a:'end',sz:28,w:700,m:true,id:'lm'+i})}
+      ${i===0?T(1170,4,'none',{a:'end',sz:21,w:600,m:true,c:INK.sub}):T(1170,0,'$0.00',{a:'end',sz:21,w:600,m:true,id:'lc'+i})+`<g id="lp${i}">${T(1170,20,'',{a:'end',sz:13,m:true,c:INK.sub,id:'lpt'+i})}</g>`}</g>`:''}</g>`); });
+
+  /* Venn of the top two (drawn in its own frame so it can shrink) */
+  o.push(`<g id="ven"><ellipse cx="400" cy="420" rx="330" ry="220" fill="rgba(196,129,243,.07)" stroke="#C481F3" stroke-width="2"/>
+    <ellipse cx="640" cy="420" rx="330" ry="220" fill="rgba(217,119,87,.08)" stroke="#D97757" stroke-width="2"/>
+    <g id="vB">${T(520,282,CATN[0],{a:'middle',sz:30,w:700,c:CATC[0]})}</g><g id="vS">${T(212,510,CATN[1],{a:'middle',sz:30,w:700,c:CATC[1]})}</g>
+    <g id="vO">${T(872,510,CATN[2],{a:'middle',sz:30,w:700,c:CATC[2]})}</g><g id="vN">${T(1082,510,CATN[3],{a:'middle',sz:30,w:700,c:INK.sub})}</g></g>`);
+  [['Snyk Code','89','#C481F3'],['Opus 5 xhigh','85','#D97757']].forEach(([n,v,c],i)=>o.push(`<g id="fl${i}"><text x="0" y="0" font-family="${fam}" font-size="20" font-weight="600" fill="${c}">${n}<tspan id="flc${i}" style="fill-opacity:0;transition:fill-opacity .6s ease"> · ${v}</tspan></text></g>`));
+  o.push(`<g id="rule"><line x1="0" y1="318" x2="1180" y2="318" stroke="${INK.dim}" stroke-width="1.5"/></g>`);
+  o.push(`<g id="polH">${T(0,368,'Classes /security-review excludes or restricts · ReDoS, open redirect, prototype pollution · 20',{sz:22,w:600})}</g>`);
+  o.push(bars('pol',0,410,[{l:'Snyk Code',v:18,t:'18 of 20',c:'#C481F3'},{l:'Opus 5 xhigh',v:9,t:'9 of 20',c:'#D97757'}],20,1100,58));
+  o.push(`<g id="fileH">${T(0,580,'Flow within one file · 46',{sz:22,w:600})}${T(600,580,'Flow across files · 62',{sz:22,w:600})}</g>`);
+  o.push(bars('f1',0,622,[{l:'Snyk Code',v:40,t:'40',c:'#C481F3'},{l:'Opus 5 xhigh',v:32,t:'32',c:'#D97757'}],46,500,58));
+  o.push(bars('f2',600,622,[{l:'Snyk Code',v:49,t:'49',c:'#C481F3'},{l:'Opus 5 xhigh',v:53,t:'53',c:'#D97757'}],62,500,58));
+  o.push(`<g id="mapL">${[['Both',0],['Snyk Code only',1],['Opus 5 xhigh only',2],['Neither',3]].map(([l,c],i)=>swatch(860,250+i*38,CATC[c],`${l} · ${CATN[c]}`,true)).join('')}</g>`);
+
+  /* vulnerabilities */
+  VULNS.forEach((v,i)=>o.push(`<g id="d${i}" class="dot"><circle r="5" fill="${CLS[v[1]][1]}"/></g>`));
+  o.push('<g id="fx"></g>');
+
+  /* JS 1.0 grid */
+  o.push(`<g id="rows1">${T(0,100,'161 findings outside the SAST results, across five runs',{sz:22,w:600})}${[0,1,2,3,4].map(r=>T(0,RY0+r*RH+2,'Run '+(r+1),{sz:17,m:true,c:INK.sub})+T(0,RY0+r*RH+22,RUNN[r]+' found',{sz:13,m:true,c:INK.dim})).join('')}</g>`);
+  COLS.forEach((c,ci)=>{ let s=''; for(let r=0;r<5;r++){ const y=RY0+r*RH;
+      s += `<circle cy="${y}" r="2.9" fill="none" stroke="#4C4466" stroke-width="1"/>`;
+      if(c.runs.includes(r)) s += `<circle class="on" data-r="${r}" cy="${y}" r="3.4" fill="${INK.text}" style="opacity:0"/>`; }
+    o.push(`<g id="c${ci}">${s}</g>`); });
+  o.push(`<g id="lg1">${GRP.map((g,gi)=>swatch(110+gi*200,640,g.c,g.k===5?'All 5 runs':g.k===1?'1 run':g.k+' runs',true)+`<g id="lgc${gi}">${T(110+gi*200+26,672,GN[gi]+(g.k===1?' · 49.7%':''),{sz:g.k===1?24:20,w:700,m:true,c:g.c})}</g>`).join('')}</g>`);
+
+  document.getElementById('scene').innerHTML = o.join('');
+}
+
+/* ---------- keys ---------- */
+const A = {};
+const key = (id,...ks) => { A[id]=ks; };
+const vis = (id,a,b=null,{d=0,rise=12}={}) => { const ks=[[-1,{o:0,y:rise}],[a,{o:1,y:0,d,t:.7}]]; if(b!==null) ks.push([b,{o:0,y:-8,d:0,t:.35}]); key(id,...ks); };
+const grow = (id,a,b=null,d0=.25) => { vis(id,a,b,{rise:0}); const n=(BARS.find(x=>x[0]===id)||[0,0])[1];
+  for(let i=0;i<n;i++){ const ks=[[-1,{o:1,sx:0,box:'fill-box',origin:'0% 50%'}],[a,{o:1,sx:1,box:'fill-box',origin:'0% 50%',d:d0+i*.18,t:1.0}]];
+    if(b!==null) ks.push([b,{o:1,sx:0,box:'fill-box',origin:'0% 50%',d:.3,t:.2}]); key(`${id}-f${i}`,...ks); } };
+const frame = (t,extra={}) => ({x:t.tx,y:t.ty,s:t.k,box:'view-box',origin:'0px 0px',t:1.1,...extra});
+
+function keys(){
+  key('tw',[-1,{...frame(TFULL),o:0,t:0}],[at('app0'),frame(TFULL,{o:1})],[at('cfg0'),frame(TSMALL,{o:1})],[at('ovl0'),frame(TSMALL,{o:0,t:.6})],[at('whr2'),frame(TMAP,{o:1})],[at('rep0'),frame(TMAP,{o:0,t:.5})]);
+  key('twC',[-1,{o:0}],[at('app1'),{o:1,t:.8}],[at('app2'),{o:0,t:.8}]);
+  vis('tw-t',at('app0'),at('key0'),{d:.5}); vis('langL',at('app1'),at('app2'),{d:.3});
+  vis('flow',at('key0'),at('key1'),{d:.4}); vis('clsL',at('key1'),at('sco0'),{d:.3});
+  vis('code',at('sco0'),at('cfg0'),{rise:0}); vis('mA',at('sco0'),at('cfg0'),{d:1.2});
+  // rows: grouped (cfg), compact (run), dimmed (res), gone (ovl)
+  ROWS.forEach((R,i)=>{ const intro=at('cfg0'), cmp=true;
+    const ks=[[-1,{o:0,y:ROWY4[i]+14}],[intro,{o:1,y:ROWY4[i],d:.5,t:.6}]];
+    ks.push([at('run0'),{o:cmp?1:0,y:cmp?ROWY5(i):ROWY4[i],d:cmp?.3:0,t:.8}]);
+    if(cmp) ks.push([at('res0'),{o:i<2?1:.28,y:ROWY5(i),t:.6}]);
+    ks.push([at('ovl0'),{o:0,y:ROWY5(Math.min(i,6)),t:.4}]);
+    key('row'+i,...ks);
+    if(cmp) vis('cols'+i,at('run0'),null,{d:.8,rise:0}); });
+  GROUPS.forEach((_,gi)=>vis('hd'+gi,at('cfg0'),at('run0'),{d:.5}));
+  for(let i=1;i<7;i++) vis('lp'+i,at('run1'),at('res0'),{d:.2+i*.1,rise:0});
+  [0,1].forEach(i=>{ key('rn'+i,[-1,{o:1,t:0}],[at('res0'),{o:0,t:0,d:.75}]);
+    const F=(x,y,s,o,t,d=0)=>({x,y,s,o,t,d,box:'view-box',origin:'0px 0px'}), vx=[150,650][i], vy=170;
+    key('fl'+i,[-1,F(0,ROWY5(i),1,0,0)],[at('res0'),F(0,ROWY5(i),1,1,0,.75)],[at('ovl0'),F(vx,vy,1.3,1,1.2,.15)],
+      [at('whr0'),F(VSMALL.tx+VSMALL.k*vx,VSMALL.ty+VSMALL.k*vy,1.3*VSMALL.k,1,1.1)],[at('whr2'),F(VSMALL.tx+VSMALL.k*vx,VSMALL.ty+VSMALL.k*vy,1.3*VSMALL.k,0,.5)]); });
+  vis('clock',at('run0'),at('ovl0'),{d:.3}); vis('lhead',at('run0'),at('ovl0'),{d:.6});
+  key('ven',[-1,{...frame(VFULL),o:0,t:0}],[at('ovl0'),frame(VFULL,{o:1,d:.6})],[at('whr0'),frame(VSMALL,{o:1})],[at('whr2'),frame(VSMALL,{o:0,t:.5})]);
+  vis('vB',at('ovl0'),null,{d:1.8,rise:0}); ['vS','vO','vN'].forEach((id,i)=>vis(id,at('ovl1'),null,{d:.3+i*.35,rise:0}));
+  vis('rule',at('whr0'),at('whr2'),{d:.6,rise:0});
+  vis('polH',at('whr0'),at('whr2'),{d:.8}); grow('pol',at('whr0'),at('whr2'),1.0);
+  vis('fileH',at('whr1'),at('whr2')); grow('f1',at('whr1'),at('whr2')); grow('f2',at('whr1'),at('whr2'),.6);
+  vis('mapL',at('whr2'),at('rep0'),{d:1.4});
+  vis('rows1',at('rep1'),null,{d:.2});
+  vis('lg1',at('rep2'),null,{d:.2,rise:0});
+  GRP.forEach((_,gi)=>vis('lgc'+gi,at('rep3'),null,{d:1.4+gi*.12,rise:0}));
+}
+
+/* ---------- dots, columns ---------- */
+function dotState(i,s){
+  const tl=towerLocal(i), vl=vennLocal[i];
+  if(s<at('app2')){ const p=ap(TFULL,tl); return {x:p[0],y:p[1]-30,s:1,o:0,c:DOTG,d:0}; }
+  if(s<at('key1')){ const p=ap(TFULL,tl); return {x:p[0],y:p[1],s:1,o:1,c:DOTG,d:s===at('app2')?.6+i*.012:0}; }
+  if(s<at('cfg0')){ const p=ap(TFULL,tl); return {x:p[0],y:p[1],s:1,o:1,c:CLS[VULNS[i][1]][1],d:s===at('key1')?.3+i*.008:0}; }
+  if(s<at('ovl0')){ const p=ap(TSMALL,tl); return {x:p[0],y:p[1],s:.68,o:1,c:DOTG,d:0}; }
+  if(s<at('whr2')){ const t=vennT(s), p=ap(t,vl), c=CAT[i], lit=s>at('ovl0')||c===0;
+    return {x:p[0],y:p[1],s:1.5*t.k,o:lit?1:.35,c:lit?CATC[c]:INK.muted,d:s===at('ovl0')?.3+i*.006:0}; }
+  if(s<at('rep0')){ const p=ap(TMAP,tl); return {x:p[0],y:p[1],s:1.45,o:1,c:CATC[CAT[i]],d:.2+i*.008}; }
+  const p=ap(TMAP,tl); return {x:p[0],y:p[1],s:.6,o:0,c:CATC[CAT[i]],d:0};
+}
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const els = {};
+const el = id => els[id] || (els[id]=document.getElementById(id));
+function keyAt(id,step){ let k=A[id][0][1]; A[id].forEach(([a,v])=>{ if(a<=step) k=v; }); return k; }
+function applyOne(id,step){
+  const e=el(id); if(!e) return; const k=keyAt(id,step), t=RM?0:(k.t??.7), d=RM?0:(k.d??0);
+  e.style.transformBox=k.box||'fill-box'; e.style.transformOrigin=k.origin||'50% 100%';
+  e.style.transition=`transform ${t}s cubic-bezier(.2,0,0,1) ${d}s, opacity ${t}s ease ${d}s`;
+  e.style.transform=`translate(${k.x??0}px,${k.y??0}px) scale(${k.sx??k.s??1},${k.s??1})`;
+  e.style.opacity=k.o??1;
+}
+const place = (e,k,t) => { const d=RM?0:k.d; t=RM?0:t; e.style.transformBox='view-box'; e.style.transformOrigin='0 0';
+  e.style.transition=`transform ${t}s cubic-bezier(.2,0,0,1) ${d}s, opacity ${t*.6}s ease ${d}s`;
+  e.style.transform=`translate(${f(k.x)}px,${f(k.y??0)}px) scale(${k.s??1})`; e.style.opacity=k.o; };
+function applyDots(step){
+  VULNS.forEach((_,i)=>{ const e=el('d'+i), k=dotState(i,step); place(e,k,1.1);
+    const c=e.firstChild; c.style.transitionDelay=((RM?0:k.d)+(step===at('ovl1')?.2:0))+'s'; c.setAttribute('fill',k.c); });
+  const sorted=step>=at('rep3'), lit=step>=at('rep1'), coloured=step>=at('rep2');
+  COLS.forEach((c,ci)=>{ const e=el('c'+ci), x=CX0+(sorted?c.sorted*CW+c.g*GAP:c.mix*CW);
+    place(e,{x,y:0,o:lit?1:0,d:sorted&&step===at('rep3')?.2+(c.sorted%40)*.012:(step===at('rep1')?.2:0)},1.2);
+    e.querySelectorAll('circle.on').forEach(q=>{ const r=+q.dataset.r, d=RM?0:(step===at('rep1')?1.0+r*1.0+c.mix*.004:0);
+      q.style.transition=`opacity .35s ease ${d}s, fill .7s ease ${RM?0:(step===at('rep2')?.2+c.mix*.004:0)}s`;
+      q.style.opacity=lit?1:0; q.setAttribute('fill',coloured?GRP[c.g].c:INK.text); }); });
+}
+
+/* ---------- the run: one simulated clock drives every lane ---------- */
+let rTimer=null, doneN=LANES.map(()=>0);
+const fmtT = s => s<3600 ? Math.round(s/60)+' min' : (s/3600).toFixed(1)+' h';
+function shimmer(li,hits){
+  if(RM) return; const fx=el('fx'), col=ROWS[li].col;
+  hits.forEach(vi=>{ const p=ap(TSMALL,towerLocal(vi)); const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',f(p[0])); c.setAttribute('cy',f(p[1])); c.setAttribute('r','5'); c.setAttribute('fill','none'); c.setAttribute('stroke',col); c.setAttribute('stroke-width','3');
+    c.setAttribute('class','ring'); fx.appendChild(c); setTimeout(()=>c.remove(),1150); });
+  const b=el('lb'+li); b.classList.remove('flash'); void b.getBoundingClientRect(); b.classList.add('flash');
+}
+function renderRace(sim,fire){
+  const on=cur===at('run0'); el('sub0').classList.toggle('on',on&&sim>=SNYK_T); el('sub1').classList.toggle('on',on&&sim>=TMAX-1);
+  const h=Math.floor(sim/3600), m=Math.floor((sim%3600)/60);
+  el('clkT').textContent = sim<3600 ? Math.round(sim/60)+' min' : `${h} h ${String(m).padStart(2,'0')} m`;
+  el('hm').setAttribute('transform',`rotate(${f(sim/10)} 760 96)`); el('hh').setAttribute('transform',`rotate(${f(sim/120)} 760 96)`);
+  LANES.forEach((L,i)=>{ let n=0; while(n<L.ends.length && L.ends[n].t<=sim) n++;
+    if(fire) for(let k=doneN[i];k<n;k++) if(L.ends[k].hits.length) shimmer(i,L.ends[k].hits);
+    doneN[i]=n; const e=n?L.ends[n-1]:{v:0,c:0}, done=n===L.ends.length;
+    el('lf'+i).setAttribute('width',f(LW*Math.min(sim,L.t)/TMAX));
+    el('lt'+i).textContent = done ? fmtT(L.t) : '';
+    el('lk'+i).style.opacity = done?1:0;
+    el('lm'+i).textContent = String(e.v);
+    if(i>0){ el('lc'+i).textContent='$'+e.c.toFixed(2); el('lpt'+i).textContent='$'+(L.c/L.v).toFixed(2)+' per match'; } });
+}
+function race(step){
+  cancelAnimationFrame(rTimer); el('fx').innerHTML=''; el('clkX').style.opacity=0; el('clkXt').classList.remove('pulse');
+  const s0=at('run0'), s1=s0;
+  if(step<s0){ renderRace(0,false); return; }
+  if(step>s1){ renderRace(TMAX,false); return; }
+  if(RM){ renderRace(TMAX,false); return; }
+  // Snyk Code's 8 minutes play over 3.2 s, a 2 s pause, then the AI hours over 16 s
+  // Snyk Code's 8 minutes over 3.2 s, a 2 s pause, the AI hours at one rate, then double speed once only the last one is running
+  renderRace(0,false); const t0=performance.now()+1300, A1=3200, P=0, V=(TMAX-SNYK_T)/16000, B=(T2-SNYK_T)/V, C=(TMAX-T2)/(2*V), END=A1+P+B+C;
+  const tick=now=>{ const e=now-t0, w=e-A1-P, sim = e<=0?0 : e<A1 ? SNYK_T*e/A1 : w<=0 ? SNYK_T : w<B ? SNYK_T+V*w : Math.min(TMAX,T2+2*V*(w-B));
+    const sp = e<=0 ? '' : e<A1 ? '150× speed' : w<B ? '2,000× speed' : '4,000× speed';
+    if(sp && el('clkXt').textContent!==sp){ const q=el('clkXt'); q.textContent=sp; q.classList.remove('pulse'); if(!RM && sp[0]!=='1'){ void q.getBoundingClientRect(); q.classList.add('pulse'); } } el('clkX').style.opacity = (sp && e<END) ? 1 : 0;
+    renderRace(sim,true); if(e<END) rTimer=requestAnimationFrame(tick); else el('clkX').style.opacity=0; };
+  rTimer=requestAnimationFrame(tick);
+}
+function applyScene(step){ Object.keys(A).forEach(id=>applyOne(id,step)); [0,1].forEach(i=>{ const c=el('flc'+i); c.style.transitionDelay=(RM?0:1.2)+'s'; c.style.fillOpacity=step>=at('ovl0')?1:0; }); applyDots(step); race(step); }
+
+/* ---------- narration, rail, controls ---------- */
+let cur=-1, shownBeat=-1, textTimer=null;
+const $ = id => document.getElementById(id);
+function renderNarr(step){
+  const st=STEPS[step], b=BEATS[st.beat];
+  if(shownBeat!==st.beat){ $('kick').textContent=b.rel; $('title').textContent=b.title; shownBeat=st.beat; }
+  const ln=$('ln'); clearTimeout(textTimer);
+  const sub=st.sub||['',''], put=()=>{ ln.textContent=st.text; ln.style.paddingTop=(st.lower||0)+'px'; ln.style.maxWidth=st.narrow?'540px':''; $('sub0').textContent=sub[0]; $('sub1').textContent=sub[1]; ln.classList.remove('out'); };
+  if(!ln.textContent||RM) put(); else { ln.classList.add('out'); textTimer=setTimeout(put,200); }
+}
+function buildRail(){
+  let h='', i0=0;
+  BEATS.forEach((b,bi)=>{ h+=`<div class="seg${b.key==='rep'?' alt':''}" data-b="${bi}"><div class="sl">${bi+1}<span class="nm"> ${b.short}</span></div><div class="ticks">`;
+    b.steps.forEach((s,si)=>{ h+=`<button class="tick" data-i="${i0+si}" aria-label="${b.short}, step ${si+1}"></button>`; }); i0+=b.steps.length; h+='</div></div>'; });
+  $('rail').innerHTML=h;
+  $('rail').addEventListener('click',e=>{ const t=e.target.closest('.tick'); if(t){ stop(); go(+t.dataset.i); } });
+}
+function renderRail(step){
+  document.querySelectorAll('.tick').forEach(t=>{ const i=+t.dataset.i; t.classList.toggle('done',i<step); t.classList.toggle('cur',i===step); });
+  document.querySelectorAll('.seg').forEach(s=>s.classList.toggle('act',+s.dataset.b===STEPS[step].beat));
+}
+function go(step){
+  step=Math.max(0,Math.min(N-1,step)); cur=step;
+  applyScene(step); renderNarr(step); renderRail(step);
+  $('bBack').disabled=step===0; $('bNext').disabled=step===N-1;
+  try{ history.replaceState(null,'','#s'+(step+1)); }catch(e){}
+}
+let timer=null, mode=null;
+const lastOfBeat = i => i===N-1 || beatOf[i+1]!==beatOf[i];
+const dwell = i => Math.round(Math.max(STEPS[i].hold||0, Math.min(4500, Math.max(2400, 1400+STEPS[i].text.length*20))));
+function setBtns(){
+  $('bPlay').innerHTML = mode==='beat' ? '&#10074;&#10074; Pause' : '&#9654; Play';
+  $('bAll').innerHTML  = mode==='all'  ? '&#10074;&#10074; Pause' : '&#9654;&#9654; Play all';
+  $('bPlay').classList.toggle('on',mode==='beat'); $('bAll').classList.toggle('on',mode==='all');
+}
+function stop(){ clearTimeout(timer); timer=null; mode=null; setBtns(); }
+function advance(){ if(cur>=N-1){ stop(); return; } go(cur+1); if(cur>=N-1 || (mode==='beat' && lastOfBeat(cur))){ stop(); return; } timer=setTimeout(advance,dwell(cur)); }
+function begin(m){ if(cur>=N-1) go(0); else go(cur+1);
+  if(cur>=N-1 || (m==='beat' && lastOfBeat(cur))){ stop(); return; } timer=setTimeout(advance,dwell(cur)); }
+function play(m){ if(mode===m){ stop(); return; } stop(); mode=m; setBtns();
+  if(m!=='all'){ begin(m); return; }
+  // Play all: hide the controls (the toggle icon stays), hold the current step 2.5 s, then play (clean for recording)
+  $('stage').classList.remove('chrome'); $('bTog').setAttribute('aria-expanded',false);
+  if(cur>=N-1) go(0);
+  timer=setTimeout(()=>{ if(mode==='all') advance(); }, 2500); }
+$('bBack').onclick=()=>{ stop(); go(cur-1); };
+$('bNext').onclick=()=>{ stop(); go(cur+1); };
+$('bPlay').onclick=()=>play('beat');
+$('bAll').onclick=()=>play('all');
+$('bTog').onclick=()=>{ const on=$('stage').classList.toggle('chrome'); $('bTog').setAttribute('aria-expanded',on); };
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey) return;
+  if(e.key==='ArrowRight'){ stop(); go(cur+1); } else if(e.key==='ArrowLeft'){ stop(); go(cur-1); }
+  else if(e.key===' '){ e.preventDefault(); play('beat'); } else if(e.key==='a'||e.key==='A'){ play('all'); }
+  else if(e.key==='Home'){ stop(); go(0); } else if(e.key==='End'){ stop(); go(N-1); }
+});
+function fit(){ const st=$('stage'), w=st.offsetWidth, h=st.offsetHeight, s=Math.min(innerWidth/w,innerHeight/h); st.style.transform=`translate(${(innerWidth-w*s)/2}px,${(innerHeight-h*s)/2}px) scale(${s})`; }
+addEventListener('resize',fit); fit();
+
+build(); keys(); buildRail();
+const h0=parseInt((location.hash||'').replace(/^#s?/,''),10);
+go(Number.isInteger(h0)&&h0>=1&&h0<=N ? h0-1 : 0);
+}
+</script>
+</body>
+</html>

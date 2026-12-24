@@ -212,3 +212,21 @@ numbers and must be easy to remove.
 - Verify banner and pop-up with the Axe suites in both designs and both color
   modes, keyboard focus containment, Escape and backdrop dismissal, a 320-pixel
   viewport, and no-JavaScript output.
+
+## Embedded interactive decks
+
+A deck authored outside this repository is published as a self-contained
+document under `public/decks/<name>/` and embedded with an iframe, so its
+keyboard shortcuts, styles and fixed stage cannot affect the page.
+
+- Strip speaker notes, viewer logging and authoring-tool APIs, and serve fonts
+  locally. A deck must make no external requests and store nothing.
+- Record the source version and every local change in the deck's
+  `PROVENANCE.md`; keep the narration and data as authored.
+- Test the deck's embedded data against the published release tables, and keep
+  it out of the page's own JavaScript.
+- A deck keeps its authored palette. The brand audit skips only decks named in
+  `scripts/check-snyk-brand.mjs`; the section around the deck is still audited.
+- Lazy-load the iframe, give it a title, and offer full-screen and new-tab
+  views. Provide a portrait layout, touch-sized controls and a no-JavaScript
+  message that links the published results.

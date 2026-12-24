@@ -194,6 +194,7 @@ const SOURCE_COMPOSITIONS = [
     ],
   },
 ];
+const EMBEDDED_DECKS = join("decks", "how-vulnbench-works");
 const GENERATED_SVG_TARGETS = [
   "dist/brand/snyk-2026/social.svg",
   "dist/social/js-1.0/summary.svg",
@@ -1771,6 +1772,8 @@ export async function auditBrandProject(root = process.cwd()) {
   const buildRoot = resolve(root, "dist");
   for (const file of await walk(buildRoot)) {
     if (extname(file) !== ".html") continue;
+    // Embedded decks are imported documents, not themed site pages.
+    if (relative(buildRoot, file).startsWith(EMBEDDED_DECKS)) continue;
     const source = await readFile(file, "utf8");
     findings.push(
       ...auditGeneratedMetadata(source, relative(root, file)),
