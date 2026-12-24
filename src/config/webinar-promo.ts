@@ -5,7 +5,7 @@ const bannerUrl = new URL(popupUrl);
 bannerUrl.searchParams.set("utm_content", "banner");
 
 export const webinarPromo = {
-  enabled: true,
+  enabled: false,
   id: "2026-12-08-do-you-still-need-sast",
   eyebrow: ["On-demand webinar"],
   headline: "Do you still need SAST?",

@@ -29,8 +29,8 @@ describe("webinar promotion", () => {
     }
   });
 
-  it("is enabled via the webinar promo feature flag", () => {
-    expect(webinarPromo.enabled).toBe(true);
-    expect(isWebinarPromoActive()).toBe(true);
+  it("is disabled via the webinar promo feature flag", () => {
+    expect(webinarPromo.enabled).toBe(false);
+    expect(isWebinarPromoActive()).toBe(false);
   });
 });
