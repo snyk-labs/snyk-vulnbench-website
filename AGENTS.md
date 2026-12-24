@@ -81,6 +81,8 @@ The implemented foundation includes:
   fixtures; never expose these through public registries or routes.
 - `src/styles/` — global design tokens and shared styles.
 - `public/` — static crawl, favicon, and social assets.
+- `public/decks/` — self-contained interactive decks embedded in pages; see
+  each deck's `PROVENANCE.md`.
 - `scripts/` — source-integrity and build-budget checks.
 - `tests/e2e/` — route, accessibility, metadata, responsive, and no-JavaScript
   browser tests.
